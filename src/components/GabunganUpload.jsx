@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react';
-import { saveSlot } from '../lib/store.js';
+import { loadAll, saveSlot } from '../lib/store.js';
 
 const LBL = { arjuna: 'Arjuna', bima: 'Bima' };
 
 // Satu Excel gabungan (Arjuna + Bima) -> semua slot kedua tim sekaligus.
-export default function GabunganUpload({ depot, team, storeMode, slots, onBatch }) {
+export default function GabunganUpload({ depot, team, storeMode, onBatch }) {
   const [busy, setBusy] = useState('');
   const [err, setErr] = useState('');
   const [res, setRes] = useState(null);
@@ -35,14 +35,15 @@ export default function GabunganUpload({ depot, team, storeMode, slots, onBatch 
         const s = { ...v.slots };
         if (s.main) { s.main.team = t; s.main.depot = depot; s.main.meta = { ...s.main.meta, uploadedAt: now }; }
         // rules: buang seed bawaan (target Vini) karena JKS/TARGET sudah dari template; aturan "menggantikan" tetap
-        const old = t === team ? slots.rules : null;
+        const ex = await loadAll(storeMode, depot, t).catch(() => ({}));
+        const old = ex.rules;
         if (s.main && (!old || old.seed)) s.rules = { seed: false, items: [], sak: res.settings.sak[t] || '', replace: old?.replace || [] };
-        if (s.sodo && t === team && slots.sodo) s.sodo = { ...s.sodo, reasons: slots.sodo.reasons || {}, targets: slots.sodo.targets || {} };
+        if (s.sodo && ex.sodo) s.sodo = { ...s.sodo, reasons: ex.sodo.reasons || {}, targets: ex.sodo.targets || {} };
         for (const [k, d] of Object.entries(s)) { jobs.push(saveSlot(storeMode, depot, t, k, d)); if (t === team) mine[k] = d; }
       }
-      if (res.shared.skudb) { jobs.push(saveSlot(storeMode, depot, '*', 'skudb', res.shared.skudb)); mine.skudb = res.shared.skudb; }
+      if (res.shared.skudb) { jobs.push(saveSlot(storeMode, depot, 'arjuna', 'skudb', res.shared.skudb)); mine.skudb = res.shared.skudb; }
       await Promise.all(jobs);
-      onBatch(mine);
+      onBatch(mine, res);
     } catch (e) { setErr(e.message || String(e)); }
     setBusy('');
   }
@@ -71,7 +72,7 @@ export default function GabunganUpload({ depot, team, storeMode, slots, onBatch 
           ))}
           {res.shared.skudb && <div className="sub">✓ Database SKU: {res.shared.skudb.items.length} SKU (dipakai kedua tim)</div>}
           {res.warnings.map((w, i) => <div key={i} className="warn" style={{ margin: '3px 0' }}>{w}</div>)}
-          <div style={{ marginTop: 10 }}><button className="btn" disabled={!!busy} onClick={save}>Simpan semua ke Supabase</button></div>
+          <div style={{ marginTop: 10 }}><button className="btn" disabled={!!busy} onClick={save}>Simpan Arjuna + Bima</button></div>
         </div>
       )}
     </div>

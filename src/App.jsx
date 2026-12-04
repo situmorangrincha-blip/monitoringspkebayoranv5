@@ -8,6 +8,7 @@ import MusicDock from './components/MusicDock.jsx';
 import { buildData } from './lib/ingest.js';
 import { DEPOTS, TEAMS, clearAuth, depotLabel, loadAll, probe, saveSlot, setAuth, teamLabel } from './lib/store.js';
 import UploadModal from './components/UploadModal.jsx';
+import HomeUpload from './components/HomeUpload.jsx';
 import StoreModal from './components/StoreModal.jsx';
 import { DepotPick, SectionPick, TeamPick } from './components/Gate.jsx';
 import { Panel } from './components/ui.jsx';
@@ -86,6 +87,7 @@ export default function App() {
   const [mode, setMode] = useState('milestone');
   const [sal, setSal] = useState('ALL');
   const [up, setUp] = useState(false);
+  const [homeUp, setHomeUp] = useState(false);
   const [store, setStore] = useState(null);
   const [snapping, setSnapping] = useState(false);
   const [toast, setToast] = useState('');
@@ -182,7 +184,7 @@ export default function App() {
   const bgEl = <><Backdrop level={look.bg} depot={depot || 'kebayoran'} />{look.mascot && <Mascot kind={look.kind} size={look.size} dist={look.dist} custom={look.custom} img={look.img} />}</>;
   if (phase === 'probe') return <div className="app"><div className="gate"><p>Memuat…</p></div></div>;
   if (phase === 'depot') return <div className="app" style={tv}>{bgEl}<DepotPick onPick={(d) => { setDepot(d); setPhase('section'); }} /></div>;
-  if (phase === 'section') return <div className="app" data-depot={depot} style={tv}>{bgEl}<SectionPick depot={depot} onPick={(id) => { setSection(id); setPhase('team'); }} onBack={undefined} /></div>;
+  if (phase === 'section') return <div className="app" data-depot={depot} style={tv}>{bgEl}<SectionPick depot={depot} onPick={(id) => { setSection(id); setPhase('team'); }} onBack={undefined} onUpload={() => setHomeUp(true)} />{homeUp && <HomeUpload depot={depot} storeMode={storeMode} onClose={() => setHomeUp(false)} say={say} />}</div>;
   if (phase === 'team') return <div className="app" data-depot={depot} style={tv}>{bgEl}<TeamPick depot={depot} section={{ monitor: 'Monitoring Sales', itg: 'ITG', program: 'Program', sodo: 'Monitoring SO-DO', market: 'Market Productivity', skurank: 'Ranking SKU' }[section]} onPick={(t) => { setTeam(t); setAuth({ team: t }); enter(depot, t, section); }} onBack={() => setPhase('section')} /></div>;
   if (phase === 'loading') return <div className="app"><div className="gate"><p>Memuat data…</p></div></div>;
   if (phase === 'error') return (

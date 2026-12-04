@@ -93,7 +93,7 @@ export default function UploadModal({ stores, slots, depot, team, storeMode, tim
       <div className="modal" style={tab !== 'slot' ? { width: 'min(1040px, 100%)' } : undefined} onClick={(e) => e.stopPropagation()}>
         <Panel title="UPLOAD DATA" right={<button className="btn sm" onClick={onClose}>Tutup</button>}>
           <div className="seg" style={{ marginBottom: 10 }}>{[['gab', 'Template gabungan'], ['smart', 'Upload cerdas (banyak file)'], ['slot', 'Per slot']].map(([v, l]) => <button key={v} className={tab === v ? 'on' : ''} onClick={() => setTab(v)}>{l}</button>)}</div>
-          {tab === 'gab' ? <GabunganUpload slots={slots} depot={depot} team={team} storeMode={storeMode} onBatch={onBatch || (() => {})} /> : tab === 'smart' ? <SmartUpload slots={slots} depot={depot} team={team} storeMode={storeMode} onBatch={onBatch || (() => {})} /> : (<>
+          {tab === 'gab' ? <GabunganUpload depot={depot} team={team} storeMode={storeMode} onBatch={onBatch || (() => {})} /> : tab === 'smart' ? <SmartUpload slots={slots} depot={depot} team={team} storeMode={storeMode} onBatch={onBatch || (() => {})} /> : (<>
           <div className="mini" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))', marginBottom: 10 }}>
             {['main', 'sku', 'val', 'market', 'itg', 'itgscup', 'ctarget', 'skudb', 'progcat', 'promo', 'rules'].map((s) => (
               <button key={s} className={'it' + (slot === s ? ' sel' : '')} style={{ textAlign: 'left', cursor: 'pointer', borderColor: slot === s ? 'var(--ac)' : undefined, background: slot === s ? 'var(--ac-soft)' : undefined }} onClick={() => { setSlot(s); setRes(null); setErr(''); }}>

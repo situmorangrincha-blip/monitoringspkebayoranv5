@@ -41,7 +41,7 @@ export async function probe() {
   return { mode: 'local', info: null };
 }
 
-const hdr = () => ({ 'x-team': auth.team });
+const hdr = (team) => ({ 'x-team': team && team !== '*' ? team : (auth.team || 'arjuna') });
 
 export async function loadAll(mode, depot, team) {
   if (mode === 'local') {
@@ -51,7 +51,7 @@ export async function loadAll(mode, depot, team) {
     if (!o.main && depot === 'kebayoran') o.main = (await localGet(team)) || (team === 'arjuna' ? await localGet('data') : null);
     return o;
   }
-  const r = await fetch(`/api/data?depot=${depot}`, { headers: hdr() });
+  const r = await fetch(`/api/data?depot=${depot}`, { headers: hdr(team) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || `Gagal memuat data (${r.status})`);
   return j;
@@ -61,12 +61,12 @@ export async function saveSlot(mode, depot, team, slot, data) {
   if (mode === 'local') return localSet(slot === 'skudb' ? `${depot}/skudb` : `${depot}/${team}/${slot}`, data);
   const body = JSON.stringify(data);
   if (body.length > 4.3e6) throw new Error(`Data ${slot} terlalu besar (${(body.length / 1e6).toFixed(1)} MB, batas 4,3 MB). Pecah file atau kurangi baris yang tidak dipakai.`);
-  const r = await fetch(`/api/data?depot=${depot}&slot=${slot}`, { method: 'PUT', headers: { ...hdr(), 'content-type': 'application/json' }, body });
+  const r = await fetch(`/api/data?depot=${depot}&slot=${slot}`, { method: 'PUT', headers: { ...hdr(team), 'content-type': 'application/json' }, body });
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Gagal simpan (${r.status})`);
 }
 
 export async function deleteSlot(mode, depot, team, slot) {
   if (mode === 'local') return localSet(slot === 'skudb' ? `${depot}/skudb` : `${depot}/${team}/${slot}`, null);
-  const r = await fetch(`/api/data?depot=${depot}&slot=${slot}`, { method: 'DELETE', headers: hdr() });
+  const r = await fetch(`/api/data?depot=${depot}&slot=${slot}`, { method: 'DELETE', headers: hdr(team) });
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Gagal hapus (${r.status})`);
 }

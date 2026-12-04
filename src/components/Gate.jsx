@@ -38,7 +38,7 @@ export const SECTIONS = [
   { id: 'audit', n: '09', title: 'Audit Rute', desc: 'Temuan kejanggalan dari Report Route Feedback.', url: 'https://rutefeedback.vercel.app/' },
 ];
 
-export function SectionPick({ depot, onPick, onBack }) {
+export function SectionPick({ depot, onPick, onBack, onUpload }) {
   return (
     <div className="home phase" data-depot={depot}>
       <Head title={depotLabel(depot)} sub="Pilih section" />
@@ -54,6 +54,7 @@ export function SectionPick({ depot, onPick, onBack }) {
           </button>
         ))}
       </div>
+      {onUpload && <div className="back" style={{ marginTop: 14 }}><button className="btn" onClick={onUpload}>⬆ Upload template gabungan (Arjuna + Bima)</button></div>}
       {onBack && <div className="back"><button className="btn ghost" onClick={onBack}>← Ganti depo</button></div>}
     </div>
   );
