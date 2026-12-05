@@ -2,7 +2,7 @@
 const jt = (n) => (Math.abs(n) >= 1e9 ? [(n / 1e9).toLocaleString('id-ID', { maximumFractionDigits: 2 }), 'M'] : [(n / 1e6).toLocaleString('id-ID', { maximumFractionDigits: 1 }), 'jt']);
 export const greeting = () => { const h = new Date().getHours(); return 'Selamat ' + (h < 11 ? 'pagi' : h < 15 ? 'siang' : h < 19 ? 'sore' : 'malam'); };
 
-function Ring({ v, color = 'currentColor' }) {
+export function Ring({ v, color = 'currentColor' }) {
   const p = Math.max(0, Math.min(1, v || 0)), r = 18, c = 2 * Math.PI * r;
   return (
     <svg className="rg" viewBox="0 0 44 44" aria-hidden="true">

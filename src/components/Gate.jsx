@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { DEPOTS, TEAMS, depotLabel } from '../lib/store.js';
+import ThemeMenu from './ThemeMenu.jsx';
 
 const Head = ({ title, sub }) => (
   <div className="home-head">
@@ -38,25 +40,59 @@ export const SECTIONS = [
   { id: 'audit', n: '09', title: 'Audit Rute', desc: 'Temuan kejanggalan dari Report Route Feedback.', url: 'https://rutefeedback.vercel.app/' },
 ];
 
-export function SectionPick({ depot, onPick, onBack, onUpload }) {
+const ICON = { monitor: '📊', itg: '🎯', program: '🏷️', sodo: '🚚', market: '🛒', skurank: '🏆', gery: '🤖', rute: '🗺️', audit: '🔎' };
+function Clock() {
+  const [t, setT] = useState(() => new Date());
+  useEffect(() => { const i = setInterval(() => setT(new Date()), 1000); return () => clearInterval(i); }, []);
+  const p = (n) => String(n).padStart(2, '0');
   return (
-    <div className="home phase" data-depot={depot}>
-      <Head title={depotLabel(depot)} sub="Pilih section" />
-      <div className="secgrid">
-        {SECTIONS.map((s) => (
-          <button key={s.id} className={'sec' + (s.id === 'gery' ? ' gery' : '')} disabled={!!s.soon} onClick={() => (s.url ? window.open(s.url, '_blank', 'noopener') : onPick(s.id, s.title))}>
-            {s.url && <span className="secbadge ext">buka ↗</span>}
-            {s.soon && <span className="secbadge">segera</span>}
-            {s.badge && <span className="secbadge">{s.badge}</span>}
-            <div className="secnum">{s.n}</div>
-            <div className="sectitle">{s.title}</div>
-            <div className="secdesc">{s.desc}</div>
-          </button>
-        ))}
+    <div className="hc"><span className="l">Sekarang</span><span className="v" style={{ fontSize: 34 }}>{p(t.getHours())}:{p(t.getMinutes())}<small>:{p(t.getSeconds())}</small></span><span className="s">{t.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span></div>
+  );
+}
+const hello = () => { const h = new Date().getHours(); return 'Selamat ' + (h < 11 ? 'pagi' : h < 15 ? 'siang' : h < 19 ? 'sore' : 'malam'); };
+
+// beranda: dashboard (sidebar section, kartu section pastel, panel kanan jam dan akses cepat)
+export function SectionPick({ depot, onPick, onUpload, onLogout, look, setLook }) {
+  const live = SECTIONS;
+  const open = (s) => (s.url ? window.open(s.url, '_blank', 'noopener') : onPick(s.id, s.title));
+  return (
+    <>
+      <aside className="side">
+        <div className="logo"><i>KB</i><div><b>Sales Monitor</b><small>{depotLabel(depot)}</small></div></div>
+        <nav className="nav" aria-label="Section">
+          <div className="navhead">Section</div>
+          {live.map((s, i) => <button key={s.id} className={'btn' + (i === 0 ? ' on' : '')} disabled={!!s.soon} onClick={() => open(s)}>{ICON[s.id] || '•'} {s.title}{s.url ? ' ↗' : ''}</button>)}
+        </nav>
+        <div className="sidefoot">
+          {setLook && <ThemeMenu look={look} setLook={setLook} />}
+          {onLogout && <button className="btn sm" onClick={onLogout}>Keluar</button>}
+        </div>
+      </aside>
+      <div className="main-col">
+        <header className="top">
+          <div className="greet"><h1>{hello()}</h1><p>{depotLabel(depot)} · pilih section untuk mulai</p></div>
+          {onUpload && <button className="btn coin sm" onClick={onUpload}>⬆ Upload template gabungan</button>}
+        </header>
+        <div className="secgrid home3">
+          {SECTIONS.map((s) => (
+            <button key={s.id} className={'sec' + (s.id === 'gery' ? ' gery' : '')} disabled={!!s.soon} onClick={() => open(s)}>
+              {s.url && <span className="secbadge ext">buka ↗</span>}
+              {s.soon && <span className="secbadge">segera</span>}
+              {s.badge && <span className="secbadge">{s.badge}</span>}
+              <div className="secico">{ICON[s.id] || '•'}</div>
+              <div className="sectitle">{s.title}</div>
+              <div className="secdesc">{s.desc}</div>
+            </button>
+          ))}
+        </div>
       </div>
-      {onUpload && <div className="back" style={{ marginTop: 14 }}><button className="btn" onClick={onUpload}>⬆ Upload template gabungan (Arjuna + Bima)</button></div>}
-      {onBack && <div className="back"><button className="btn ghost" onClick={onBack}>← Ganti depo</button></div>}
-    </div>
+      <aside className="rail">
+        <Clock />
+        <div className="hc"><span className="l">Akses cepat</span>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>{onUpload && <button className="btn sm" onClick={onUpload}>Upload data</button>}<button className="btn sm" onClick={() => onPick('monitor')}>Monitoring</button><button className="btn sm" onClick={() => onPick('sodo')}>SO-DO</button></div>
+        </div>
+      </aside>
+    </>
   );
 }
 

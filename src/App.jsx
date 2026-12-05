@@ -5,6 +5,7 @@ import Backdrop from './components/Backdrop.jsx';
 import Mascot from './components/Mascot.jsx';
 import { palOf, themeVars } from './lib/theme.js';
 import Hero3, { greeting } from './components/Hero3.jsx';
+import Rail from './components/Rail.jsx';
 import PinGate from './components/PinGate.jsx';
 import ThemeMenu from './components/ThemeMenu.jsx';
 import MusicDock from './components/MusicDock.jsx';
@@ -58,6 +59,7 @@ const PAGES = [
   { id: 'focus', label: 'Fokus' },
   { id: 'chart', label: 'Grafik' },
 ];
+const SECTIONS_NAV = [['monitor', 'Monitoring'], ['itg', 'ITG'], ['program', 'Program'], ['sodo', 'SO-DO'], ['market', 'Market'], ['skurank', 'Ranking SKU'], ['gery', 'GERY']];
 const NAV = {
   monitor: ['explore', 'dap', 'rapot', 'perf', 'pareto', 'stores', 'sales', 'focus', 'chart'],
   itg: ['itg', 'scup', 'itgbk', 'dap'],
@@ -200,11 +202,12 @@ export default function App() {
   const setSub = (v) => setSubs({ ...subs, [page]: v });
 
   const bgEl = <><Backdrop level={look.bg} depot={depot || 'kebayoran'} />{look.mascot && <Mascot kind={look.kind} size={look.size} dist={look.dist} custom={look.custom} img={look.img} />}</>;
-  if (phase === 'pin') return <div className="app">{<PinGate onOk={() => pinNext.current && pinNext.current()} />}</div>;
+  const floatTm = <div className="floattm"><ThemeMenu look={look} setLook={setLook} /></div>;
+  if (phase === 'pin') return <div className="app" style={tv}>{floatTm}{<PinGate onOk={() => pinNext.current && pinNext.current()} />}</div>;
   if (phase === 'probe') return <div className="app"><div className="gate"><p>Memuat…</p></div></div>;
-  if (phase === 'depot') return <div className="app" style={tv}>{bgEl}<DepotPick onPick={(d) => { setDepot(d); setPhase('section'); }} /></div>;
-  if (phase === 'section') return <div className="app" data-depot={depot} style={tv}>{bgEl}<SectionPick depot={depot} onPick={(id) => { setSection(id); setPhase('team'); }} onBack={undefined} onUpload={() => setHomeUp(true)} />{homeUp && <HomeUpload depot={depot} storeMode={storeMode} onClose={() => setHomeUp(false)} say={say} />}</div>;
-  if (phase === 'team') return <div className="app" data-depot={depot} style={tv}>{bgEl}<TeamPick depot={depot} section={{ monitor: 'Monitoring Sales', itg: 'ITG', program: 'Program', sodo: 'Monitoring SO-DO', market: 'Market Productivity', skurank: 'Ranking SKU' }[section]} onPick={(t) => { setTeam(t); setAuth({ team: t }); enter(depot, t, section); }} onBack={() => setPhase('section')} /></div>;
+  if (phase === 'depot') return <div className="app" style={tv}>{bgEl}{floatTm}<DepotPick onPick={(d) => { setDepot(d); setPhase('section'); }} /></div>;
+  if (phase === 'section') return <div className="app shell hasrail" data-depot={depot} style={tv}>{bgEl}<SectionPick depot={depot} look={look} setLook={setLook} onLogout={logout} onPick={(id) => { setSection(id); setPhase('team'); }} onUpload={() => setHomeUp(true)} />{homeUp && <HomeUpload depot={depot} storeMode={storeMode} onClose={() => setHomeUp(false)} say={say} />}</div>;
+  if (phase === 'team') return <div className="app" data-depot={depot} style={tv}>{bgEl}{floatTm}<TeamPick depot={depot} section={{ monitor: 'Monitoring Sales', itg: 'ITG', program: 'Program', sodo: 'Monitoring SO-DO', market: 'Market Productivity', skurank: 'Ranking SKU' }[section]} onPick={(t) => { setTeam(t); setAuth({ team: t }); enter(depot, t, section); }} onBack={() => setPhase('section')} /></div>;
   if (phase === 'loading') return <div className="app"><div className="gate"><p>Memuat data…</p></div></div>;
   if (phase === 'error') return (
     <div className="app"><div className="gate"><Panel title="Gagal memuat"><div className="empty"><p>{bootErr}</p><div className="row" style={{ justifyContent: 'center' }}><button className="btn coin" onClick={() => enter(depot, team)}>Coba lagi</button><button className="btn" onClick={logout}>Keluar</button></div></div></Panel></div></div>
@@ -236,7 +239,7 @@ export default function App() {
 
   if (route && ready && page === 'dapeditor') return <div className="app standalone" data-depot={depot} style={tv}>{body}</div>;
   return (
-    <div className="app shell" data-depot={depot} style={tv}>
+    <div className={'app shell' + (data && D && section !== 'sodo' ? ' hasrail' : '')} data-depot={depot} style={tv}>
       {bgEl}
       <aside className="side">
         <div className="logo">
@@ -264,7 +267,8 @@ export default function App() {
         {data && canSnap && <button className="btn sm" onClick={snap}>Simpan PNG</button>}
         <button className="btn coin sm" onClick={() => setUp(true)}>Upload</button>
       </header>
-      {data && D && section !== 'sodo' && <Hero3 D={D} time={time} />}
+      <div className="secpills">{SECTIONS_NAV.map(([id, label]) => <button key={id} className={'pill' + (section === id ? ' on' : '')} onClick={() => { setSection(id); setPage(NAV[id][0]); setPreview(null); }}>{label}</button>)}</div>
+      {data && D && section !== 'sodo' && <div className="hero3wrap"><Hero3 D={D} time={time} /></div>}
 
       <div className={'ws' + (preview ? ' split' : '')}>
       <div className="ws-main">
@@ -293,6 +297,7 @@ export default function App() {
       <PreviewPane pv={preview} onClose={() => setPreview(null)} />
       </div>
       </div>
+      {data && D && section !== 'sodo' && <Rail D={D} data={data} time={time} />}
 
       {up && (
         <UploadModal

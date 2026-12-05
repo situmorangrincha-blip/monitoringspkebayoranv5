@@ -158,3 +158,49 @@ body { background: var(--bg) !important; color: var(--ink); }
   .side .sidefoot > div { width: auto; }
   .greet h1 { font-size: 22px; }
 }
+
+/* ===== v2.1: bingkai perangkat, panel kanan, pill section, beranda dashboard ===== */
+:root { --frame: color-mix(in srgb, var(--p2) 70%, #ffffff); --devc: #14141c; }
+:root[data-mode='dark'] { --frame: color-mix(in srgb, var(--p2) 16%, #0a0a0f); --devc: #2f2f3d; }
+body { background: var(--frame) !important; }
+.backdrop { background: transparent !important; }
+.app.shell { background: var(--bg); border: 7px solid var(--devc); border-radius: 38px; margin: 16px auto; max-width: 1580px; padding: 18px; box-shadow: 0 30px 70px rgba(20, 20, 40, .22); }
+.app.shell.hasrail { grid-template-columns: 232px minmax(0, 1fr) 286px; }
+.side { z-index: 40; }
+.rail { display: flex; flex-direction: column; gap: 12px; position: sticky; top: 16px; align-self: start; }
+.rail .hc { min-height: 104px; }
+.rail .hc:nth-child(n+4) { background: var(--paper); color: var(--ink); box-shadow: var(--sh); }
+.rbars .rb { display: flex; gap: 8px; align-items: flex-end; height: 130px; margin-top: 10px; }
+.rbars .rb > div { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 5px; }
+.rbars .rb i { display: block; width: 100%; max-width: 24px; border-radius: 9px; min-height: 6px; }
+.rbars .rb b { font-size: 10.5px; font-weight: 600; color: var(--mute); }
+.secpills { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 14px 4px; }
+.pill { border: 0; border-radius: 99px; padding: 7px 15px; font-size: 12.5px; font-weight: 600; background: var(--paper); color: var(--mute); box-shadow: var(--sh); cursor: pointer; }
+.pill:hover { color: var(--ink); }
+.pill.on { background: var(--ac); color: var(--on-ac); }
+.navhead { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--mute); padding: 6px 12px 4px; }
+.floattm { position: fixed; top: 14px; right: 14px; z-index: 80; }
+.floattm .tm-pop { left: auto; right: 0; bottom: auto; top: calc(100% + 8px); }
+.panel > .ph::before { display: inline-block !important; position: static !important; width: 9px; height: 9px; border-radius: 50%; background: var(--p3) !important; margin-right: 8px; vertical-align: 1px; content: ''; }
+.bd-t { border: 0; border-radius: 18px; box-shadow: none; background: var(--paper2); }
+.panel > .ph { border-bottom: 0 !important; }
+.panel > .ph::after { display: none !important; }
+.hero3wrap { display: block; }
+.rail { display: none; }
+@media (min-width: 1200px) { .rail { display: flex; } .hero3wrap { display: none; } }
+@media (max-width: 1199px) { .app.shell.hasrail { grid-template-columns: 232px minmax(0, 1fr); } }
+
+/* beranda */
+.secgrid.home3 { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+.secgrid.home3 .sec { min-height: 168px; padding: 18px; justify-content: flex-start; gap: 4px; }
+.secico { width: 46px; height: 46px; border-radius: 16px; display: grid; place-items: center; font-size: 22px; background: rgba(255, 255, 255, .55); margin-bottom: 10px; }
+.secgrid.home3 .sectitle { font-size: 15px; letter-spacing: 0; text-transform: none; font-weight: 700; }
+.secgrid.home3 .secdesc { font-size: 12.5px; }
+.sec.gery .secico { background: rgba(255, 255, 255, .2); }
+
+@media (max-width: 900px) {
+  .app.shell, .app.shell.hasrail { border-width: 3px; border-radius: 22px; margin: 6px; padding: 10px; grid-template-columns: minmax(0, 1fr); }
+  .rail { display: none !important; } .hero3wrap { display: block !important; }
+  .floattm .tm-pop { right: 0; }
+}
+.sec:nth-child(3n):not([disabled]) .secdesc, .sec:nth-child(3n):not([disabled]) .secico { opacity: 1; }
