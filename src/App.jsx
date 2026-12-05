@@ -1,12 +1,15 @@
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { derive, setLabels, timeInfo } from './lib/calc.js';
 import { music, sfx } from './lib/audio.js';
 import Backdrop from './components/Backdrop.jsx';
 import Mascot from './components/Mascot.jsx';
-import { themeVars } from './lib/theme.js';
+import { palOf, themeVars } from './lib/theme.js';
+import Hero3, { greeting } from './components/Hero3.jsx';
+import PinGate from './components/PinGate.jsx';
+import ThemeMenu from './components/ThemeMenu.jsx';
 import MusicDock from './components/MusicDock.jsx';
 import { buildData } from './lib/ingest.js';
-import { DEPOTS, TEAMS, clearAuth, depotLabel, loadAll, probe, saveSlot, setAuth, teamLabel } from './lib/store.js';
+import { DEPOTS, TEAMS, checkPin, clearAuth, clearPin, depotLabel, loadAll, probe, saveSlot, setAuth, teamLabel } from './lib/store.js';
 import UploadModal from './components/UploadModal.jsx';
 import HomeUpload from './components/HomeUpload.jsx';
 import StoreModal from './components/StoreModal.jsx';
@@ -27,6 +30,7 @@ import Market from './pages/Market.jsx';
 import ViewPrefs from './components/ViewPrefs.jsx';
 import DapEditor from './pages/DapEditor.jsx';
 import ItgScup from './pages/ItgScup.jsx';
+import ItgBK from './pages/ItgBK.jsx';
 const Gery = lazy(() => import('./pages/Gery.jsx'));
 import Board from './components/Board.jsx';
 import SkuRank from './pages/SkuRank.jsx';
@@ -44,6 +48,7 @@ const PAGES = [
   { id: 'explore', label: 'Jelajah' },
   { id: 'dap', label: 'DAP' },
   { id: 'scup', label: 'ITG Supercup' },
+  { id: 'itgbk', label: 'ITG Bima & Keju' },
   { id: 'gery', label: 'Discuss with GERY' },
   { id: 'rapot', label: 'Rapot' },
   { id: 'perf', label: 'Performa' },
@@ -55,7 +60,7 @@ const PAGES = [
 ];
 const NAV = {
   monitor: ['explore', 'dap', 'rapot', 'perf', 'pareto', 'stores', 'sales', 'focus', 'chart'],
-  itg: ['itg', 'scup', 'dap'],
+  itg: ['itg', 'scup', 'itgbk', 'dap'],
   program: ['program'],
   sodo: ['sodo'],
   market: ['market'],
@@ -64,9 +69,11 @@ const NAV = {
 };
 const loadJson = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? d; } catch { return d; } };
 const fmtUp = (iso) => { try { return new Date(iso).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch { return ''; } };
-const EMPTY = { main: null, sku: null, val: null, prog: null, promo: null, rules: null, progcat: null, itg: null, sodo: null, ctarget: null, itgcfg: null, market: null, itgscup: null, scuphist: null, skudb: null };
+const EMPTY = { main: null, sku: null, val: null, prog: null, promo: null, rules: null, progcat: null, itg: null, sodo: null, ctarget: null, itgcfg: null, market: null, itgscup: null, scuphist: null, itgbk: null, skudb: null };
 
 export default function App() {
+  const [pinNeeded, setPinNeeded] = useState(false);
+  const pinNext = useRef(null);
   const [phase, setPhase] = useState('probe'); // probe | depot | section | team | loading | ready | error
   const PREVIEW = typeof window !== 'undefined' && !!window.__PREVIEW__;
   const readRoute = () => { const h = (typeof window !== 'undefined' && window.location.hash) || ''; if (!h.startsWith('#/dap')) return null; const q = new URLSearchParams(h.split('?')[1] || ''); return { depot: q.get('depot'), team: q.get('team'), date: q.get('date') }; };
@@ -91,9 +98,9 @@ export default function App() {
   const [store, setStore] = useState(null);
   const [snapping, setSnapping] = useState(false);
   const [toast, setToast] = useState('');
-  const [look, setLookState] = useState(() => { try { return { bg: 'soft', mascot: true, kind: 'sales', size: 'md', dist: 'mid', color: null, anim: 'full', custom: null, img: null, ...JSON.parse(localStorage.getItem('sm_look') || '{}') }; } catch { return { bg: 'soft', mascot: true, kind: 'sales', size: 'md', dist: 'mid', color: null, anim: 'full' }; } });
+  const [look, setLookState] = useState(() => { try { return { bg: 'soft', mascot: true, kind: 'sales', size: 'md', dist: 'mid', color: null, mode: 'light', anim: 'full', custom: null, img: null, ...JSON.parse(localStorage.getItem('sm_look') || '{}') }; } catch { return { bg: 'soft', mascot: true, kind: 'sales', size: 'md', dist: 'mid', color: null, anim: 'full' }; } });
   const setLook = (p) => setLookState((o) => { const n = { ...o, ...p }; localStorage.setItem('sm_look', JSON.stringify(n)); return n; });
-  const tv = themeVars(look.color);
+  const tv = themeVars(look.color, palOf(look.color));
   const [timeOv, setTimeOvState] = useState(() => loadJson('sm_time', null));
 
   const setTimeOv = (v) => { setTimeOvState(v); if (v) localStorage.setItem('sm_time', JSON.stringify(v)); else localStorage.removeItem('sm_time'); };
@@ -106,7 +113,17 @@ export default function App() {
   };
   useEffect(() => {
     if (PREVIEW) { setDepot('kebayoran'); if (route?.depot && route?.team) { goEditor(route, 'local'); return; } setPhase('section'); return; }
-    probe().then((r) => { setStoreMode(r.mode); if (route?.depot && route?.team) { goEditor(route, r.mode); return; } setDepot('kebayoran'); setPhase('section'); });
+    probe().then(async (r) => {
+      setStoreMode(r.mode);
+      const go = () => { if (route?.depot && route?.team) { goEditor(route, r.mode); return; } setDepot('kebayoran'); setPhase('section'); };
+      if (r.mode === 'cloud' && r.info?.pin) {
+        setPinNeeded(true); pinNext.current = go;
+        let saved = ''; try { saved = sessionStorage.getItem('sm_pin') || ''; } catch { /* abaikan */ }
+        if (saved && (await checkPin(saved)) === true) { go(); return; }
+        setPhase('pin'); return;
+      }
+      go();
+    });
   }, []); // eslint-disable-line
   // pindah halaman lewat alamat (#/dap...) tanpa memuat ulang
   useEffect(() => {
@@ -134,6 +151,7 @@ export default function App() {
 
   useEffect(() => { document.documentElement.setAttribute('data-depot', depot || 'kebayoran'); }, [depot]);
   useEffect(() => { document.documentElement.setAttribute('data-anim', look.anim || 'full'); }, [look.anim]);
+  useEffect(() => { document.documentElement.setAttribute('data-mode', look.mode === 'dark' ? 'dark' : 'light'); }, [look.mode]);
 
   const ready = phase === 'ready';
   const data = useMemo(() => (ready ? buildData(slots, depot, team) : null), [ready, slots, depot, team]);
@@ -154,7 +172,7 @@ export default function App() {
       setPhase('ready');
     } catch (e) { setBootErr(e?.message || 'Gagal memuat data'); setPhase('error'); }
   }
-  const logout = () => { music.stop();  clearAuth(); setDepot(null); setTeam(null); setSlots(EMPTY); setDepot('kebayoran'); setPhase('section'); };
+  const logout = () => { music.stop();  clearAuth(); clearPin(); setDepot(null); setTeam(null); setSlots(EMPTY); setDepot('kebayoran'); if (pinNeeded) setPhase('pin'); else setPhase('section'); };
 
   async function saveFocus(cats) {
     const main = { ...slots.main, settings: { ...(slots.main.settings || {}), focusCats: cats } };
@@ -182,6 +200,7 @@ export default function App() {
   const setSub = (v) => setSubs({ ...subs, [page]: v });
 
   const bgEl = <><Backdrop level={look.bg} depot={depot || 'kebayoran'} />{look.mascot && <Mascot kind={look.kind} size={look.size} dist={look.dist} custom={look.custom} img={look.img} />}</>;
+  if (phase === 'pin') return <div className="app">{<PinGate onOk={() => pinNext.current && pinNext.current()} />}</div>;
   if (phase === 'probe') return <div className="app"><div className="gate"><p>Memuat…</p></div></div>;
   if (phase === 'depot') return <div className="app" style={tv}>{bgEl}<DepotPick onPick={(d) => { setDepot(d); setPhase('section'); }} /></div>;
   if (phase === 'section') return <div className="app" data-depot={depot} style={tv}>{bgEl}<SectionPick depot={depot} onPick={(id) => { setSection(id); setPhase('team'); }} onBack={undefined} onUpload={() => setHomeUp(true)} />{homeUp && <HomeUpload depot={depot} storeMode={storeMode} onClose={() => setHomeUp(false)} say={say} />}</div>;
@@ -206,6 +225,7 @@ export default function App() {
     gery: <Suspense fallback={<Panel title="Discuss with GERY"><div className="mut">Memuat GERY…</div></Panel>}><Gery data={data} time={time} mode={effMode} depot={depot} team={team} onOpen={(sec, pg) => { setSection(sec); setPage(pg); }} /></Suspense>,
     rapot: <Rapot data={data} time={time} mode={effMode} depot={depot} team={team} />,
     scup: data.scup ? <ItgScup data={data} depot={depot} team={team} onSaveHist={saveScupHist} teams={TEAMS} loadCatalog={async (t) => { try { const o = await loadAll(storeMode, depot, t); return o?.progcat || null; } catch { return null; } }} /> : <Panel title="ITG Supercup"><div className="mut" style={{ marginBottom: 8 }}>Belum ada file target ITG Supercup untuk tim ini. Upload Excel target (Id Pelanggan, Target per bulan dalam ctn).</div><button className="btn pri" onClick={() => setUp(true)}>Upload Target ITG Supercup</button></Panel>,
+    itgbk: <ItgBK data={data} />,
     market: <Market data={data} pv={{ market: data.market }} />,
     skurank: <SkuRank data={data} pv={{ sku: skuView(data.blocks) }} time={time} />,
     itg: data.itg2 ? <ItgV2 key={(data.itg2.fileName || 'itg') + depot + team} demo={buildItgDemo(data)} depot={depot} team={team} /> : <Panel title="ITG"><div className="mut" style={{ marginBottom: 8 }}>Belum ada Excel ITG untuk tim ini (format baru: Target per bulan, Actual, Reward).</div><button className="btn pri" onClick={() => setUp(true)}>Upload Excel ITG</button></Panel>,
@@ -216,26 +236,35 @@ export default function App() {
 
   if (route && ready && page === 'dapeditor') return <div className="app standalone" data-depot={depot} style={tv}>{body}</div>;
   return (
-    <div className="app" data-depot={depot} style={tv}>
+    <div className="app shell" data-depot={depot} style={tv}>
       {bgEl}
-      <header className="top">
+      <aside className="side">
         <div className="logo">
           <i>{depot === 'kapuk' ? 'K' : 'KB'}</i>
-          <div><b>Sales Monitor</b><small>{depotLabel(depot)} · Tim {teamLabel(team)}{data?.meta.period ? ' · ' + data.meta.period.label : ''}</small></div>
+          <div><b>Sales Monitor</b><small>{depotLabel(depot)}</small></div>
+        </div>
+        <nav className="nav" aria-label="Halaman">
+          {PAGES.filter((p) => NAV[section].includes(p.id)).map((p) => <button key={p.id} className={'btn' + (p.id === page ? ' on' : '')} aria-current={p.id === page ? 'page' : undefined} onClick={() => setPage(p.id)}>{p.label}</button>)}
+        </nav>
+        <div className="sidefoot">
+          <ThemeMenu look={look} setLook={setLook} />
+          <MusicDock depot={depot || 'kebayoran'} look={look} setLook={setLook} themeStyle={tv} />
+          <button className="btn sm" onClick={() => { setPhase('section'); setSlots(EMPTY); }}>Beranda</button>
+          <button className="btn sm" onClick={logout}>Keluar</button>
+        </div>
+      </aside>
+      <div className="main-col">
+      <header className="top">
+        <div className="greet">
+          <h1>{greeting()}</h1>
+          <p>{depotLabel(depot)} · Tim {teamLabel(team)}{data?.meta.period ? ' · ' + data.meta.period.label : ''}</p>
         </div>
         {data && (data.warnings || []).filter((w) => !/^Info/.test(w)).length > 0 && <button className="btn sm" onClick={() => setWarnOpen(true)} title="Peringatan dari file yang diupload">⚠ {(data.warnings || []).filter((w) => !/^Info/.test(w)).length} peringatan</button>}
         {data && <span className="chip" title="Waktu upload data utama terakhir">update {fmtUp(data.meta.uploadedAt)}</span>}
-        <MusicDock depot={depot || 'kebayoran'} look={look} setLook={setLook} themeStyle={tv} />
         {data && canSnap && <button className="btn sm" onClick={snap}>Simpan PNG</button>}
-        <ViewPrefs />
         <button className="btn coin sm" onClick={() => setUp(true)}>Upload</button>
-        <button className="btn sm" onClick={() => { setPhase('section'); setSlots(EMPTY); }}>Beranda</button>
-        <button className="btn sm" onClick={logout}>Keluar</button>
       </header>
-
-      <nav className="nav" aria-label="Halaman">
-        {PAGES.filter((p) => NAV[section].includes(p.id)).map((p) => <button key={p.id} className={'btn' + (p.id === page ? ' on' : '')} aria-current={p.id === page ? 'page' : undefined} onClick={() => setPage(p.id)}>{p.label}</button>)}
-      </nav>
+      {data && D && section !== 'sodo' && <Hero3 D={D} time={time} />}
 
       <div className={'ws' + (preview ? ' split' : '')}>
       <div className="ws-main">
@@ -262,6 +291,7 @@ export default function App() {
 
       </div>
       <PreviewPane pv={preview} onClose={() => setPreview(null)} />
+      </div>
       </div>
 
       {up && (

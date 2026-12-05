@@ -452,6 +452,7 @@ export function buildData(slots, depot, team) {
   d.itg2 = slots.itg?.v2 ? slots.itg : null;
   d.market = slots.market || null;
   d.scup = slots.itgscup || null;
+  d.itgbk = slots.itgbk || null;
   d.scuphist = slots.scuphist || null;
   d.blocks = { om: slots.val?.blocks || null, qt: slots.sku?.blocks || null };
   d.ctarget = slots.ctarget || null;

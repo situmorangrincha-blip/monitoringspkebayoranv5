@@ -8,6 +8,7 @@ import { applyFs } from './lib/unit.js';
 import { applyFont } from './lib/fonts.js';
 import './styles.css';
 import './theme.css';
+import './skin.css';
 
 applyFs();
 applyFont();

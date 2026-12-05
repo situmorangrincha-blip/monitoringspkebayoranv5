@@ -24,3 +24,9 @@ Upload satu file lalu refresh: data harus tetap ada. Cek juga di Supabase > Tabl
 - Depo Kapuk dihilangkan dari pilihan; web langsung ke SP Kebayoran.
 - Data lama di Vercel Blob tidak ikut pindah, jadi upload ulang sekali.
 - Batas ukuran per slot tetap 4,3 MB.
+
+
+## PIN masuk (update 21)
+Di Vercel > Settings > Environment Variables tambah `APP_PIN` (angka 4 sampai 8 digit, misal 482913), lalu Redeploy.
+PIN dicek di server, jadi data tidak bisa dibuka lewat URL API tanpa PIN. Kalau `APP_PIN` dikosongkan, web terbuka tanpa PIN.
+Ganti PIN: ubah nilai `APP_PIN` lalu Redeploy.

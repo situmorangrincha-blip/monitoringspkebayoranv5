@@ -1,9 +1,20 @@
+import crypto from 'node:crypto';
 // Vercel Function: simpan/ambil data per depo x tim x slot di Supabase (tabel public.slots). Tanpa password di web.
 // Env (Vercel > Settings > Environment Variables): SUPABASE_URL, SUPABASE_SERVICE_KEY  (kunci rahasia, hanya dipakai di server ini)
 const TEAMS = ['arjuna', 'bima'];
 const DEPOTS = ['kebayoran'];
-const SLOTS = ['main', 'sku', 'val', 'prog', 'promo', 'rules', 'progcat', 'itg', 'sodo', 'ctarget', 'itgcfg', 'market', 'itgscup', 'scuphist'];
+const SLOTS = ['main', 'sku', 'val', 'prog', 'promo', 'rules', 'progcat', 'itg', 'sodo', 'ctarget', 'itgcfg', 'market', 'itgscup', 'scuphist', 'itgbk'];
 const ALL = [...SLOTS, 'skudb'];
+
+// PIN masuk (opsional): isi env APP_PIN di Vercel. Kalau diisi, semua permintaan data wajib membawa header x-pin yang benar.
+const PIN = () => String(process.env.APP_PIN || '').trim();
+const pinOk = (req) => {
+  const want = PIN();
+  if (!want) return true;
+  const got = String(req.headers['x-pin'] || '');
+  const a = Buffer.from(got), b = Buffer.from(want);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+};
 
 export const config = { api: { bodyParser: { sizeLimit: '4.4mb' } } };
 
@@ -25,8 +36,14 @@ export default async function handler(req, res) {
       const { rest, h } = base();
       const r = await fetch(`${rest}?select=slot&limit=1`, { headers: h });
       if (!r.ok) await fail(r, 'Supabase tidak bisa diakses');
-      return res.status(200).json({ ok: true, store: 'supabase' });
+      return res.status(200).json({ ok: true, store: 'supabase', pin: !!PIN() });
     }
+    if (q.action === 'checkpin') {
+      if (pinOk(req)) return res.status(200).json({ ok: true });
+      await new Promise((r) => setTimeout(r, 700)); // memperlambat tebak-tebakan PIN
+      return res.status(401).json({ error: 'PIN salah' });
+    }
+    if (!pinOk(req)) return res.status(401).json({ error: 'PIN diperlukan', pin: true });
     const team = String(req.headers['x-team'] || q.team || '');
     const depot = String(q.depot || '');
     if (!TEAMS.includes(team)) return res.status(400).json({ error: 'Tim tidak valid' });
@@ -34,7 +51,7 @@ export default async function handler(req, res) {
     const { rest, h } = base();
 
     if (req.method === 'GET') {
-      const out = { main: null, sku: null, val: null, prog: null, promo: null, rules: null, progcat: null, itg: null, sodo: null, ctarget: null, itgcfg: null, market: null, itgscup: null, scuphist: null, skudb: null };
+      const out = { main: null, sku: null, val: null, prog: null, promo: null, rules: null, progcat: null, itg: null, sodo: null, ctarget: null, itgcfg: null, market: null, itgscup: null, scuphist: null, itgbk: null, skudb: null };
       // slot per tim + database SKU (milik depo, team = '*') diambil terpisah supaya filternya sederhana
       const [a, b] = await Promise.all([
         fetch(`${rest}?select=slot,payload&depot=eq.${depot}&team=eq.${team}`, { headers: h }),

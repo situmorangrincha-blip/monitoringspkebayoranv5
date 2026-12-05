@@ -406,9 +406,20 @@ export function parseGabungan(wb, opts = {}) {
           info.push(['ITG Supercup', `${p.items.length} outlet · target ${p.months.map((m) => m.label).join(' + ')} (ctn)`]);
         } catch (e) { tw.push('ITG Supercup: ' + (e.message || e)); }
       }
-      if (team === 'bima') {
-        const other = sc.rows.filter((r) => !/SUPERCUP|SCUP/.test(nrm(r.itg).replace(/ /g, '')));
-        if (other.length) tw.push(`ITG Bima / Keju terbaca ${other.length} toko di template, tetapi belum punya halaman di web, jadi belum disimpan.`);
+    }
+
+    // ---- ITG Bima / Keju (GPPJ, KEJU): dua tim melihat daftar yang sama ----
+    if (sc.found) {
+      const other = sc.rows.filter((r) => !/SUPERCUP|SCUP/.test(nrm(r.itg).replace(/ /g, '')));
+      if (other.length) {
+        const ms = [...new Set([...sc.months.t, ...sc.months.a])].sort((a, b) => a - b);
+        const yr = (S.ng1 || per).year;
+        slots.itgbk = {
+          fileName: 'Template gabungan', uploadedAt: new Date().toISOString(), year: yr, cur: per.month,
+          months: ms.map((m) => ({ m, label: MON_TITLE[m] })),
+          items: other.map((r) => { const ro = resolve(r.sales); return { prog: /KEJU/.test(nrm(r.itg)) ? 'KEJU' : 'GPPJ', sales: ro ? ro.name : r.sales, jks: r.jks, id: r.id, name: r.name, q: r.q, t: r.t, a: r.a, so: r.so, ket: r.ket }; }),
+        };
+        info.push(['ITG Bima / Keju', `${other.length} toko (GPPJ ${other.filter((r) => !/KEJU/.test(nrm(r.itg))).length}, Keju ${other.filter((r) => /KEJU/.test(nrm(r.itg))).length})`]);
       }
     }
 
@@ -434,7 +445,7 @@ function readItgMulti(wb) {
   if (hr < 0) return { found: false };
   const H = g[hr].map((v) => str(v));
   const I = (...ks) => H.findIndex((h) => ks.includes(key(h)));
-  const iItg = I('ITG'), iS = I('SALESMAN'), iId = I('IDPELANGGAN'), iNm = I('NAMAPELANGGAN'), iQ = I('TARGETQ4', 'TARGETQUARTAL');
+  const iItg = I('ITG'), iS = I('SALESMAN'), iId = I('IDPELANGGAN'), iNm = I('NAMAPELANGGAN'), iQ = I('TARGETQ4', 'TARGETQUARTAL'), iJ = I('JKS'), iSo = I('SO2HK'), iKet = I('KET');
   const tc = {}, ac = {};
   H.forEach((h, i) => {
     let m = /^TARGET\s+([A-Za-z]{3})/i.exec(h); if (m && MON3[m[1].toUpperCase()]) tc[MON3[m[1].toUpperCase()]] = i;
@@ -448,7 +459,7 @@ function readItgMulti(wb) {
     const t = {}, a = {};
     for (const [m, i] of Object.entries(tc)) t[m] = toNum(row[i]);
     for (const [m, i] of Object.entries(ac)) a[m] = toNum(row[i]);
-    rows.push({ itg: str(row[iItg]), sales: str(row[iS]), id, name: str(row[iNm]), q: iQ >= 0 ? toNum(row[iQ]) : 0, t, a });
+    rows.push({ itg: str(row[iItg]), sales: str(row[iS]), jks: iJ >= 0 ? str(row[iJ]) : '', id, name: str(row[iNm]), q: iQ >= 0 ? toNum(row[iQ]) : 0, t, a, so: iSo >= 0 ? toNum(row[iSo]) : 0, ket: iKet >= 0 ? str(row[iKet]) : '' });
   }
   return { found: true, rows, months: { t: Object.keys(tc).map(Number), a: Object.keys(ac).map(Number) } };
 }

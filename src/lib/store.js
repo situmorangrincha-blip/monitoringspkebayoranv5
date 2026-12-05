@@ -9,7 +9,7 @@ export const TEAMS = [
 ];
 export const depotLabel = (id) => DEPOTS.find((d) => d.id === id)?.label || id;
 export const teamLabel = (id) => TEAMS.find((t) => t.id === id)?.label || id;
-export const SLOTS = ['main', 'sku', 'val', 'prog', 'promo', 'rules', 'progcat', 'itg', 'sodo', 'ctarget', 'itgcfg', 'market', 'itgscup', 'scuphist'];
+export const SLOTS = ['main', 'sku', 'val', 'prog', 'promo', 'rules', 'progcat', 'itg', 'sodo', 'ctarget', 'itgcfg', 'market', 'itgscup', 'scuphist', 'itgbk'];
 
 const DB = 'sales-monitor';
 function idb() {
@@ -41,7 +41,19 @@ export async function probe() {
   return { mode: 'local', info: null };
 }
 
-const hdr = (team) => ({ 'x-team': team && team !== '*' ? team : (auth.team || 'arjuna') });
+const pinGet = () => { try { return sessionStorage.getItem('sm_pin') || ''; } catch { return ''; } };
+export const hasPin = () => !!pinGet();
+export const clearPin = () => { try { sessionStorage.removeItem('sm_pin'); } catch { /* abaikan */ } };
+// true = benar, false = salah, string = pesan galat jaringan
+export async function checkPin(pin) {
+  try {
+    const r = await fetch('/api/data?action=checkpin', { headers: { 'x-pin': pin } });
+    if (r.ok) { try { sessionStorage.setItem('sm_pin', pin); } catch { /* abaikan */ } return true; }
+    if (r.status === 401) return false;
+    return 'Server bermasalah (' + r.status + ')';
+  } catch { return 'Tidak bisa terhubung ke server'; }
+}
+const hdr = (team) => ({ 'x-team': team && team !== '*' ? team : (auth.team || 'arjuna'), 'x-pin': pinGet() });
 
 export async function loadAll(mode, depot, team) {
   if (mode === 'local') {
