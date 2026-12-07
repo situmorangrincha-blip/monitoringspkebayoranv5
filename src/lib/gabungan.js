@@ -224,7 +224,7 @@ export function parseGabungan(wb, opts = {}) {
     if (!id) continue;
     if (!ro) { unknownJks.add(str(r.SALESMAN)); continue; }
     const day = (DAYS.find((d) => nrm(r.HARIKUNJUNGAN || '').includes(d[0])) || [])[0] || '';
-    const pkRaw = str(pick(r, /^PEKAN/)).toUpperCase();
+    const pkRaw = (str(pick(r, /^PEKAN/)) + ' ' + str(r.HARIKUNJUNGAN)).toUpperCase(); // pekan bisa tertulis di kolom Hari ("Rute Hari Rabu Minggu 1&3")
     const pk = /1&3/.test(pkRaw) ? '1&3' : /2&4/.test(pkRaw) ? '2&4' : 'MINGGUAN';
     const k = id + '|' + ro.name;
     const m = jksBy[ro.team];
