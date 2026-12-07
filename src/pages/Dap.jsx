@@ -50,7 +50,7 @@ export default function Dap({ data: data0, mode = 'milestone', time, day, setDay
   const nEditDay = Object.keys(cfg.edits?.[dateKey] || {}).length;
   const wd = new Date(time.y, time.m - 1, d).getDay();
   const iso = `${time.y}-${pad(time.m)}-${pad(d)}`;
-  const useAuto = !hasSheet || cfg.src !== 'sheet';
+  const useAuto = !hasSheet || (cfg.srcV === 2 && cfg.src === 'auto'); // default: Sheet DAP bila terisi
   const auto = useMemo(() => (useAuto ? autoDapRows(data0, mode) : null), [useAuto, data0, mode]);
   const data = useMemo(() => (auto ? { ...data0, dap: auto.rows } : data0), [auto, data0]);
   const wkAuto = Math.ceil(d / 7);
@@ -180,7 +180,7 @@ export default function Dap({ data: data0, mode = 'milestone', time, day, setDay
         <div className="opt-row">
           <b>Target DAP</b>
           <div className="seg">{[['total', 'Total'], ['visit', 'Per kunjungan'], ['both', 'Keduanya']].map(([v, l]) => <button key={v} className={(cfg.tmode || 'both') === v ? 'on' : ''} onClick={() => setCfg({ ...cfg, tmode: v })}>{l}</button>)}</div>
-          {hasSheet && <><span className="mut">Sumber</span><div className="seg"><button className={useAuto ? 'on' : ''} onClick={() => setCfg({ ...cfg, src: 'auto' })}>Kontribusi L3M</button><button className={!useAuto ? 'on' : ''} onClick={() => setCfg({ ...cfg, src: 'sheet' })}>Sheet DAP</button></div></>}
+          {hasSheet && <><span className="mut">Sumber</span><div className="seg"><button className={useAuto ? 'on' : ''} onClick={() => setCfg({ ...cfg, src: 'auto', srcV: 2 })}>Kontribusi L3M</button><button className={!useAuto ? 'on' : ''} onClick={() => setCfg({ ...cfg, src: 'sheet', srcV: 2 })}>Sheet DAP</button></div></>}
           {!auto?.sheet && <span className="mut">Basis: {mode === 'bti' ? 'BTI' : 'Milestone'} (ikut pilihan di Performa)</span>}
         </div>
         {auto?.sheet && (
@@ -273,7 +273,7 @@ export default function Dap({ data: data0, mode = 'milestone', time, day, setDay
         <div className="opt-row">
           <b>Target DAP</b>
           <div className="seg">{[['total', 'Total'], ['visit', 'Per kunjungan'], ['both', 'Keduanya']].map(([v, l]) => <button key={v} className={(cfg.tmode || 'both') === v ? 'on' : ''} onClick={() => setCfg({ ...cfg, tmode: v })}>{l}</button>)}</div>
-          {hasSheet && <><span className="mut">Sumber</span><div className="seg"><button className={useAuto ? 'on' : ''} onClick={() => setCfg({ ...cfg, src: 'auto' })}>Kontribusi L3M</button><button className={!useAuto ? 'on' : ''} onClick={() => setCfg({ ...cfg, src: 'sheet' })}>Sheet DAP</button></div></>}
+          {hasSheet && <><span className="mut">Sumber</span><div className="seg"><button className={useAuto ? 'on' : ''} onClick={() => setCfg({ ...cfg, src: 'auto', srcV: 2 })}>Kontribusi L3M</button><button className={!useAuto ? 'on' : ''} onClick={() => setCfg({ ...cfg, src: 'sheet', srcV: 2 })}>Sheet DAP</button></div></>}
           {!auto?.sheet && <span className="mut">Basis: {mode === 'bti' ? 'BTI' : 'Milestone'} (ikut pilihan di Performa)</span>}
         </div>
         {auto?.sheet && (
@@ -361,7 +361,7 @@ export default function Dap({ data: data0, mode = 'milestone', time, day, setDay
       )}
 
       {model.groups.map((g) => (
-        <Panel key={g.name} title={g.name.toUpperCase()} right={<><span>{g.n} toko · PLAN {fmt.jt(g.plan, 2)} jt </span><button className="btn sm" style={{ marginLeft: 6 }} onClick={() => pdf(g.name)}>PDF</button></>} flush>
+        <Panel key={g.name} title={g.name.toUpperCase()} right={<><span>{g.n} toko · CA {g.ca}/{g.n} · CA Prod {g.cap}/{g.n} · PLAN {fmt.jt(g.plan, 2)} jt </span><button className="btn sm" style={{ marginLeft: 6 }} onClick={() => pdf(g.name)}>PDF</button></>} flush>
           <div className="scroll">
             <table className="t">
               <thead><tr>{model.head.map((c, i) => <th key={i} className={i === 1 || i === 2 ? 'l' : ''}>{c.label}</th>)}</tr></thead>
@@ -374,7 +374,7 @@ export default function Dap({ data: data0, mode = 'milestone', time, day, setDay
                       const BASE = ['t', 'tv', 'a', 'sisa', 'plan'];
                       const base = BASE.includes(k);
                       const edited = base ? x.ed?.[k] != null : x.ed?.v?.[k] != null;
-                      const cls = model.head[i].neg && String(v).startsWith('-') ? 'neg' : '';
+                      const cls = (model.head[i].neg && String(v).startsWith('-') ? 'neg' : '') + (k === 'a' && x.ca === 'CA Prod' ? ' ca-p' : k === 'a' && x.ca === 'CA' ? ' ca-a' : '') + (k === 'cap' ? (x.ca === 'CA Prod' ? ' ca-p' : x.ca === 'CA' ? ' ca-a' : '') : '');
                       const sA = x.r.auto?.[k];
                       return (
                         <Cell key={i} v={v} cls={cls} num={base} jt={unit === 'jt' && k !== 'sisa'} edited={edited} title={edited && base ? `Suggest: ${['t', 'tv', 'a', 'plan'].includes(k) ? fmtMoney(sA, unit) : sA}` : ''}

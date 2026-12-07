@@ -24,7 +24,7 @@ export function isGabungan(wb) {
   return k.has('SALESMAN') && k.has('TOKO') && k.has('JKS') && (k.has('PENGATURAN') || k.has('PETUNJUK'));
 }
 // tabel: cari baris header yang memuat semua kunci wajib; kolom diakses lewat nama ternormalisasi (key)
-function table(wb, name, must, from = 0) {
+function table(wb, name, must, from = 0, keepEx = false) {
   const ws = sheetOf(wb, name);
   if (!ws) return { rows: [], heads: [], found: false };
   const g = grid(ws, 80000);
@@ -34,7 +34,7 @@ function table(wb, name, must, from = 0) {
     const rows = [];
     for (let q = r + 1; q < g.length; q++) {
       const row = g[q] || [];
-      if (!row.some((v) => v != null && v !== '') || ex(row)) continue;
+      if (!row.some((v) => v != null && v !== '') || (!keepEx && ex(row))) continue;
       const o = {};
       H.forEach((h, i) => { if (h && !(h in o)) o[h] = row[i] ?? null; });
       rows.push(o);
@@ -249,11 +249,48 @@ export function parseGabungan(wb, opts = {}) {
   if (!pv?.cur) warn.push('Pivot OMSET SALESMAN tidak ditemukan (butuh header szName diikuti kolom principal): omset per salesman jadi 0.');
   const pivNames = (pv && pv.cur ? pv.cur.rows : []).map((x) => x.name);
 
-  // DAP
-  const dapT = table(wb, 'DAP', ['ID Pelanggan']);
+  // DAP (baris dengan penanda "contoh, hapus" tetap dibaca bila ID-nya ada di JKS)
+  const dapT = table(wb, 'DAP', ['ID Pelanggan'], 0, true);
   const dapBy = new Map();
-  for (const r of dapT.rows) { const ro = resolve(r.SALESMAN); const id = str(r.IDPELANGGAN); if (ro && id) dapBy.set(id + '|' + ro.name, r); }
+  const dapAct = new Map(), dapActId = new Map(); // actual per toko dari kolom Actual sheet DAP
+  const jksIds = new Set(); // ID toko yang ada di JKS (semua tim)
+  for (const t of TEAM_IDS) for (const e of jksBy[t].values()) jksIds.add(e.id);
+  let dapMiss = 0, dapNoJks = 0, dapSample = [];
+  const missBy = {};
+  for (const r of dapT.rows) {
+    const id = str(r.IDPELANGGAN);
+    if (!id) continue;
+    const marked = Object.values(r).some((v) => typeof v === 'string' && /contoh,?\s*hapus/i.test(v));
+    if (marked && !jksIds.has(id)) continue;
+    const ro = resolve(r.SALESMAN);
+    if (!ro) { dapNoJks++; if (dapSample.length < 3) dapSample.push(str(r.SALESMAN)); continue; }
+    dapBy.set(id + '|' + ro.name, r);
+    const tg = pick(r, /^TARGET/);
+    if (typeof tg === 'string' && tg.trim() && !/\d/.test(tg)) { dapMiss++; missBy[ro.name] = (missBy[ro.name] || 0) + 1; }
+    const a = toNum(pick(r, /^ACTUAL/));
+    if (Number.isFinite(a) && a !== 0) { dapAct.set(id + '|' + ro.name, a); dapActId.set(id, (dapActId.get(id) || 0) + a); }
+  }
+  if (dapAct.size) { const i = warn.findIndex((w) => w.startsWith('OMSET PER SKU kosong')); if (i >= 0) warn.splice(i, 1); }
   if (!dapBy.size) warn.push('Sheet DAP kosong: target per toko tidak ada, halaman DAP kosong.');
+  if (dapNoJks) warn.push(`Sheet DAP: ${dapNoJks} baris dilewati karena nama salesman tidak ada di sheet SALESMAN (contoh: ${dapSample.join(', ')}).`);
+  if (dapMiss) warn.push(`Sheet DAP: ${dapMiss} toko kolom Target berisi teks (mis. "Tidak ketemu") sehingga dibaca 0: ${Object.entries(missBy).map(([n, c]) => `${n.split(' ')[0]} ${c}`).join(', ')}. Cek lookup ke TARGET FIX.`);
+  const dapKeys = [...dapBy.keys()];
+  const noDap = [];
+  for (const t of TEAM_IDS) for (const e of jksBy[t].values()) if (dapBy.size && !dapBy.has(e.id + '|' + e.sales)) noDap.push(e.sales);
+  if (noDap.length) warn.push(`Sheet DAP: ${noDap.length} toko di JKS belum ada di sheet DAP (salesman + ID harus sama).`);
+  // periode pivot OLAP yang ditempel di sheet DAP (bila ada)
+  {
+    const ws = sheetOf(wb, 'DAP');
+    const g = ws ? grid(ws, 40) : [];
+    for (const row of g) {
+      const i = (row || []).findIndex((v) => typeof v === 'string' && /^period\s*ymwd/i.test(v.trim()));
+      if (i < 0) continue;
+      const m = String(row[i + 1] || '').match(/([A-Za-z]{3})[a-z]*\.?\s*(\d{4})/);
+      const EN = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+      if (m) { const mo = EN.indexOf(m[1].toLowerCase()) + 1; if (mo && (mo !== per.month || +m[2] !== per.year)) warn.push(`Pivot omset di sheet DAP periode ${String(row[i + 1]).trim()}, sedangkan periode data ${per.label}. Actual toko mengikuti pivot itu.`); }
+      break;
+    }
+  }
 
   const out = { teams: {}, shared: {}, warnings: warn, summary: {}, settings: S, period: per };
 
@@ -287,6 +324,18 @@ export function parseGabungan(wb, opts = {}) {
       a.act += r.cur; a.lm += r.lm; a.l3 += r.l3; agg.set(k, a);
       const b = aggId.get(r.id) || { act: 0, lm: 0, l3: 0, used: false };
       b.act += r.cur; b.lm += r.lm; b.l3 += r.l3; aggId.set(r.id, b);
+    }
+
+    // tanpa OMSET PER SKU: actual toko diambil dari kolom Actual sheet DAP
+    let fromDap = 0;
+    if (!om?.rows?.length) {
+      for (const [k, a] of dapAct) {
+        const [id, sales] = [k.slice(0, k.indexOf('|')), k.slice(k.indexOf('|') + 1)];
+        if (!names.has(sales)) continue;
+        agg.set(k, { act: a, lm: 0, l3: 0 }); fromDap++;
+        const b = aggId.get(id) || { act: 0, lm: 0, l3: 0, used: false }; b.act += a; aggId.set(id, b);
+      }
+      if (fromDap) tw.push(`Info: omset per toko (${fromDap} toko) dibaca dari kolom Actual sheet DAP karena OMSET PER SKU kosong; bulan lalu dan L3M per toko belum ada.`);
     }
 
     // ---- DATA UTAMA (JKS + omset toko + target DAP) ----

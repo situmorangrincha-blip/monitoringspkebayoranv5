@@ -204,3 +204,7 @@ body { background: var(--frame) !important; }
   .floattm .tm-pop { right: 0; }
 }
 .sec:nth-child(3n):not([disabled]) .secdesc, .sec:nth-child(3n):not([disabled]) .secico { opacity: 1; }
+
+/* DAP: status CA / CA Prod per toko */
+.t td.ca-p { background: rgba(120, 190, 80, .24); }
+.t td.ca-a { background: rgba(255, 106, 34, .16); }

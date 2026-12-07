@@ -10,6 +10,9 @@ const pc = (r) => (r == null ? '-' : Math.round(r * 100) + '%');
 
 export const sbKey = (sb) => sb.c || sb.n;
 
+// status CA per toko (omset tim salesman itu): CA Prod bila omset >= minimum CA Produktif toko
+export const caStat = (st) => (st && st.act >= 1 ? (st.min > 0 && st.act >= st.min ? 'CA Prod' : 'CA') : 'Belum');
+
 // kolom identitas selalu ada: No, Nama Toko, ID
 export const COLS = [
   { k: 'ch', label: 'Channel', w: 30, get: (r) => r.ch },
@@ -28,6 +31,7 @@ export const COLS = [
   { k: 'l3m', label: 'L3M/bln', w: 19, al: 'right', get: (r, c) => (c.store?.l3m ? rp(c.store.l3m) : '') },
   { k: 'vsLm', get label() { return 'vs ' + LABELS.lm; }, w: 14, al: 'right', get: (r, c) => (c.store?.lm && c.tg > 0 ? pc(c.store.act / (c.store.lm * c.tg)) : '') },
   { k: 'ca', label: 'CA', w: 12, al: 'center', get: (r, c) => (c.store ? (c.store.act >= 1 ? 'Ya' : 'Belum') : '') },
+  { k: 'cap', label: 'CA / CA Prod', w: 20, al: 'center', get: (r, c) => (c.store ? caStat(c.store) : '') },
   { k: 'note', label: 'Catatan', w: 0, get: () => '' },
   { k: 'blank', label: '', w: 22, get: () => '' },
 ];
@@ -46,7 +50,7 @@ export function colFor(k, data) {
 export const promoCols = (data) => (data.promos || []).map((p) => 'promo:' + p.id);
 
 export const DEFAULT_DAP = {
-  cols: ['ch', 't', 'a', 'gap', 'sisa', 'plan', 'e', 'so', 'note'], tmode: 'both', src: 'auto',
+  cols: ['ch', 't', 'a', 'cap', 'gap', 'sisa', 'plan', 'e', 'so', 'note'], tmode: 'both', src: 'auto',
   skuMain: [], skuMetric: 'qty', kpick: [], kcols: ['act', 'tgt', 'ach'],
   par: { on: false, top: 10, focus: [], fm: ['act', 'tgt', 'ach'], blank: true, notes: true },
   progpick: [], pmetrics: ['t', 'a', 'p'],
@@ -157,7 +161,7 @@ export function buildDap(data, time, d, holidays, cfg) {
       });
       const ed = r.ed || {};
       head.forEach((c, cn) => { if (cn >= 3 && c.k && ed.v?.[c.k] != null) cells[cn] = ed.v[c.k]; });
-      return { r, cells, ed };
+      return { r, cells, ed, ca: store ? caStat(store) : '' };
     });
     // halaman Fokus Pareto: toko Pareto JKS salesman ini yang jadwalnya jatuh di tanggal DAP
     // Top N toko Pareto JKS yang dikunjungi hari ini, urut Target DAP per kunjungan tertinggi; fokus (kategori / principal / SKU) jadi kolom
@@ -196,7 +200,7 @@ export function buildDap(data, time, d, holidays, cfg) {
       pareto = { cols, rows, n: list.length, ids: list.map((x) => x.s.id), edList: list.map((x) => x.dr.ed || {}) };
     }
     const progSum = (cfg.progpick || []).map((p) => { const it = (data.prog || []).filter((y) => !y.id && y.p === p && y.s && y.s.toUpperCase() === g.name.toUpperCase()); const t = it.reduce((a2, y) => a2 + y.t, 0), a2 = it.reduce((q, y) => q + y.a, 0); return t ? `${p} ${a2}/${t} (${pc(a2 / t)})` : null; }).filter(Boolean).join('  |  ');
-    return { name: g.name, n: g.n, target: g.target, actual: g.actual, plan: g.plan, rows, pareto, progSum };
+    return { name: g.name, n: g.n, ca: rows.filter((x) => x.ca === 'CA' || x.ca === 'CA Prod').length, cap: rows.filter((x) => x.ca === 'CA Prod').length, target: g.target, actual: g.actual, plan: g.plan, rows, pareto, progSum };
   });
   const hasTgt = false;
   return { head, groups, wd, hasTgt, total: res.total, unparsed: res.unparsed };
