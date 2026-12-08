@@ -32,7 +32,7 @@ export default function DapEditor({ data: data0, time, mode = 'milestone', holid
 
   // baris DAP: target dari worksheet / hitungan otomatis, sama seperti halaman DAP
   const hasSheet = !!data0.dap?.length && !data0.meta?.dapAuto;
-  const useAuto = !hasSheet || cfg.src !== 'sheet';
+  const useAuto = !hasSheet || (cfg.srcV === 3 && cfg.src === 'auto'); // sama dengan halaman DAP: default Sheet DAP bila terisi
   const auto = useMemo(() => (useAuto ? autoDapRows(data0, mode) : null), [useAuto, data0, mode]);
   const data = useMemo(() => (auto ? { ...data0, dap: auto.rows } : data0), [auto, data0]);
   const last = new Date(time.y, time.m, 0).getDate();
@@ -207,6 +207,10 @@ export default function DapEditor({ data: data0, time, mode = 'milestone', holid
           <span className="mut">{weekdayName(wd)} · {base0.total} toko</span>
           <span className="mut" style={{ marginLeft: 6 }}>Pekan (JKS)</span>
           <div className="seg">{[['auto', `Otomatis (minggu ke-${wkAuto})`], ['13', 'Pekan 1&3'], ['24', 'Pekan 2&4']].map(([v, l]) => <button key={v} className={(cfg.week || 'auto') === v ? 'on' : ''} onClick={() => setCfg((c) => ({ ...c, week: v }))}>{l}</button>)}</div>
+          <span className="mut" style={{ marginLeft: 6 }}>Sumber target</span>
+          {hasSheet
+            ? <div className="seg"><button className={useAuto ? 'on' : ''} onClick={() => setCfg((c) => ({ ...c, src: 'auto', srcV: 3 }))}>Kontribusi L3M</button><button className={!useAuto ? 'on' : ''} onClick={() => setCfg((c) => ({ ...c, src: 'sheet', srcV: 3 }))}>Sheet DAP</button></div>
+            : <span className="warn" style={{ margin: 0, padding: '4px 10px' }}>Data tim ini belum punya sheet DAP, target dihitung otomatis. Upload ulang template di web.</span>}
           <span style={{ flex: 1 }} />
           <div className="gt-menu"><button className="btn sm pri" onClick={() => setMenu(menu === 'add' ? '' : 'add')}>+ Tambah tabel</button>
             {menu === 'add' && <div className="gt-pop" style={{ right: 'auto', left: 0, width: 250 }}>

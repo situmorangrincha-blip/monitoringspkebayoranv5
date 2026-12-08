@@ -50,7 +50,7 @@ export default function Dap({ data: data0, mode = 'milestone', time, day, setDay
   const nEditDay = Object.keys(cfg.edits?.[dateKey] || {}).length;
   const wd = new Date(time.y, time.m - 1, d).getDay();
   const iso = `${time.y}-${pad(time.m)}-${pad(d)}`;
-  const useAuto = !hasSheet || (cfg.srcV === 2 && cfg.src === 'auto'); // default: Sheet DAP bila terisi
+  const useAuto = !hasSheet || (cfg.srcV === 3 && cfg.src === 'auto'); // default: Sheet DAP bila terisi
   const auto = useMemo(() => (useAuto ? autoDapRows(data0, mode) : null), [useAuto, data0, mode]);
   const data = useMemo(() => (auto ? { ...data0, dap: auto.rows } : data0), [auto, data0]);
   const wkAuto = Math.ceil(d / 7);
@@ -180,7 +180,7 @@ export default function Dap({ data: data0, mode = 'milestone', time, day, setDay
         <div className="opt-row">
           <b>Target DAP</b>
           <div className="seg">{[['total', 'Total'], ['visit', 'Per kunjungan'], ['both', 'Keduanya']].map(([v, l]) => <button key={v} className={(cfg.tmode || 'both') === v ? 'on' : ''} onClick={() => setCfg({ ...cfg, tmode: v })}>{l}</button>)}</div>
-          {hasSheet && <><span className="mut">Sumber</span><div className="seg"><button className={useAuto ? 'on' : ''} onClick={() => setCfg({ ...cfg, src: 'auto', srcV: 2 })}>Kontribusi L3M</button><button className={!useAuto ? 'on' : ''} onClick={() => setCfg({ ...cfg, src: 'sheet', srcV: 2 })}>Sheet DAP</button></div></>}
+          {hasSheet && <><span className="mut">Sumber</span><div className="seg"><button className={useAuto ? 'on' : ''} onClick={() => setCfg({ ...cfg, src: 'auto', srcV: 3 })}>Kontribusi L3M</button><button className={!useAuto ? 'on' : ''} onClick={() => setCfg({ ...cfg, src: 'sheet', srcV: 3 })}>Sheet DAP</button></div></>}
           {!auto?.sheet && <span className="mut">Basis: {mode === 'bti' ? 'BTI' : 'Milestone'} (ikut pilihan di Performa)</span>}
         </div>
         {auto?.sheet && (
@@ -273,7 +273,7 @@ export default function Dap({ data: data0, mode = 'milestone', time, day, setDay
         <div className="opt-row">
           <b>Target DAP</b>
           <div className="seg">{[['total', 'Total'], ['visit', 'Per kunjungan'], ['both', 'Keduanya']].map(([v, l]) => <button key={v} className={(cfg.tmode || 'both') === v ? 'on' : ''} onClick={() => setCfg({ ...cfg, tmode: v })}>{l}</button>)}</div>
-          {hasSheet && <><span className="mut">Sumber</span><div className="seg"><button className={useAuto ? 'on' : ''} onClick={() => setCfg({ ...cfg, src: 'auto', srcV: 2 })}>Kontribusi L3M</button><button className={!useAuto ? 'on' : ''} onClick={() => setCfg({ ...cfg, src: 'sheet', srcV: 2 })}>Sheet DAP</button></div></>}
+          {hasSheet && <><span className="mut">Sumber</span><div className="seg"><button className={useAuto ? 'on' : ''} onClick={() => setCfg({ ...cfg, src: 'auto', srcV: 3 })}>Kontribusi L3M</button><button className={!useAuto ? 'on' : ''} onClick={() => setCfg({ ...cfg, src: 'sheet', srcV: 3 })}>Sheet DAP</button></div></>}
           {!auto?.sheet && <span className="mut">Basis: {mode === 'bti' ? 'BTI' : 'Milestone'} (ikut pilihan di Performa)</span>}
         </div>
         {auto?.sheet && (
